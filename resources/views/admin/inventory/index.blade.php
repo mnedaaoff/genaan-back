@@ -1,0 +1,138 @@
+@extends('admin.layout', [
+    'title'             => 'Inventory — Gardentic Admin',
+    'searchPlaceholder' => 'Search stock by name or SKU...',
+])
+
+@section('content')
+
+{{-- Page header --}}
+<div class="mb-7 flex flex-wrap items-center justify-between gap-4">
+    <div>
+        <h2 class="text-2xl font-extrabold text-brand font-header tracking-tight">Inventory Monitor</h2>
+        <p class="text-sm text-gray-400 mt-1">Manage stock levels, low-stock alerts, and listing quality.</p>
+    </div>
+    
+    {{-- Search form --}}
+    <form method="GET" class="flex items-center gap-3">
+        <div class="relative">
+            <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" style="font-size:18px">search</span>
+            <input type="text" name="q" value="{{ $q ?? '' }}"
+                   placeholder="Product name..."
+                   class="h-11 rounded-full border border-[#e1e5df] bg-white pl-10 pr-4 text-sm font-medium w-64 focus:outline-none focus:border-brand/40 focus:ring-4 focus:ring-brand/5">
+        </div>
+        <button type="submit"
+                class="h-11 rounded-full bg-brand px-5 text-sm font-bold text-white hover:bg-[#003a0b] transition-colors">
+            Search
+        </button>
+        @if(!empty($q))
+            <a href="{{ route('admin.inventory.index') }}"
+               class="h-11 rounded-full border border-[#e1e5df] px-4 text-sm font-semibold text-gray-500 flex items-center hover:bg-gray-50 transition-colors">
+                Clear
+            </a>
+        @endif
+    </form>
+</div>
+
+{{-- Stat cards --}}
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-7">
+    <div class="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-[#edf0eb] flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-gray-400 uppercase tracking-wider">Total Species</span>
+            <div class="w-8 h-8 rounded-xl bg-blue-50 flex items-center justify-center">
+                <span class="material-symbols-outlined text-blue-500" style="font-size:16px">category</span>
+            </div>
+        </div>
+        <p class="text-3xl font-extrabold text-[#1a3a2a] font-header">{{ number_format($items->total()) }}</p>
+    </div>
+
+    <div class="rounded-3xl bg-white p-5 shadow-sm ring-1 {{ $lowStockCount > 0 ? 'ring-red-200 bg-red-50/30' : 'ring-[#edf0eb]' }} flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+            <span class="text-xs font-bold {{ $lowStockCount > 0 ? 'text-red-500' : 'text-gray-400' }} uppercase tracking-wider">Low Stock</span>
+            <div class="w-8 h-8 rounded-xl bg-red-50 flex items-center justify-center">
+                <span class="material-symbols-outlined text-red-500" style="font-size:16px">warning</span>
+            </div>
+        </div>
+        <p class="text-3xl font-extrabold {{ $lowStockCount > 0 ? 'text-red-600' : 'text-[#1a3a2a]' }} font-header">{{ number_format($lowStockCount) }}</p>
+    </div>
+
+    <div class="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-[#edf0eb] flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-gray-400 uppercase tracking-wider">Inventory Value</span>
+            <div class="w-8 h-8 rounded-xl bg-brand-light flex items-center justify-center">
+                <span class="material-symbols-outlined text-brand" style="font-size:16px">account_balance_wallet</span>
+            </div>
+        </div>
+        <p class="text-3xl font-extrabold text-brand font-header">${{ number_format($inventoryValue, 0) }}</p>
+    </div>
+
+    <div class="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-[#edf0eb] flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-gray-400 uppercase tracking-wider">Alert Threshold</span>
+            <div class="w-8 h-8 rounded-xl bg-gray-100 flex items-center justify-center">
+                <span class="material-symbols-outlined text-gray-500" style="font-size:16px">tune</span>
+            </div>
+        </div>
+        <p class="text-3xl font-extrabold text-gray-600 font-header">{{ $threshold }} <span class="text-xs font-medium text-gray-400 tracking-normal ml-1">units</span></p>
+    </div>
+</div>
+
+<div class="overflow-x-auto rounded-3xl bg-white shadow-sm ring-1 ring-[#edf0eb]">
+    <table class="min-w-full text-left">
+        <thead class="text-[11px] font-bold text-gray-400 uppercase tracking-wider border-b border-[#edf0eb]">
+            <tr>
+                <th class="px-6 py-4">Product Name</th>
+                <th class="px-6 py-4">Category</th>
+                <th class="px-6 py-4">Stock Level</th>
+                <th class="px-6 py-4">Price</th>
+                <th class="px-6 py-4">Status</th>
+            </tr>
+        </thead>
+        <tbody>
+        @forelse($items as $item)
+            @php $isLow = $item->stock_quantity <= $threshold; @endphp
+            <tr class="border-b border-[#f7f9f7] hover:bg-[#fafcfa] transition-colors">
+                <td class="px-6 py-4">
+                    <p class="text-sm font-bold text-gray-800">{{ $item->name }}</p>
+                    <p class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mt-0.5">{{ $item->sku ?: 'No SKU' }}</p>
+                </td>
+                <td class="px-6 py-4 text-sm text-gray-500">{{ $item->category_name ?? 'Uncategorized' }}</td>
+                <td class="px-6 py-4">
+                    <div class="flex items-center gap-2 mb-1.5">
+                        <span class="text-sm font-bold {{ $isLow ? 'text-red-600' : 'text-gray-700' }}">
+                            {{ (int) $item->stock_quantity }}
+                        </span>
+                        <span class="text-[10px] uppercase font-bold text-gray-400">units</span>
+                        @if($isLow)
+                            <span class="material-symbols-outlined text-red-500" style="font-size:14px">error</span>
+                        @endif
+                    </div>
+                    <div class="h-1.5 w-24 rounded-full bg-gray-100 overflow-hidden">
+                        <div class="h-full rounded-full {{ $isLow ? 'bg-red-500' : 'bg-brand' }}"
+                             style="width: {{ min(100, max(8, ($item->stock_quantity / max(1, $threshold * 2)) * 100)) }}%"></div>
+                    </div>
+                </td>
+                <td class="px-6 py-4 text-sm font-bold text-brand">${{ number_format((float) $item->price, 2) }}</td>
+                <td class="px-6 py-4">
+                    <span class="rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider {{ $item->is_active ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-500' }}">
+                        {{ $item->is_active ? 'Active' : 'Draft' }}
+                    </span>
+                </td>
+            </tr>
+        @empty
+            <tr>
+                <td colspan="5" class="px-6 py-16 text-center text-sm text-gray-400">
+                    @if(!empty($q))
+                        No inventory matching "<span class="font-semibold text-gray-600">{{ $q }}</span>".
+                    @else
+                        No inventory records available.
+                    @endif
+                </td>
+            </tr>
+        @endforelse
+        </tbody>
+    </table>
+</div>
+
+<div class="mt-5">{{ $items->links() }}</div>
+
+@endsection
